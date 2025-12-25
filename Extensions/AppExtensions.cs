@@ -11,6 +11,8 @@ public static class AppExtensions
 
     app.UseHttpsRedirection();
 
+    app.UseExceptionHandler();
+
     return app;
   }
 }
