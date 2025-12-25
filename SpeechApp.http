@@ -1,0 +1,6 @@
+@SpeechApp_HostAddress = http://localhost:5177
+
+GET {{SpeechApp_HostAddress}}
+Accept: application/json
+
+###
