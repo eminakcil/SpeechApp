@@ -5,7 +5,8 @@ builder.Services.AddOpenApi();
 builder.Services
     .AddDatabaseServices(builder.Configuration)
     .AddIntegrationServices()
-    .AddBusinessServices();
+    .AddBusinessServices()
+    .AddAuthServices(builder.Configuration);
 
 var app = builder.Build();
 

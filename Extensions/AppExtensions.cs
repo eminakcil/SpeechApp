@@ -1,3 +1,5 @@
+using SpeechApp.Endpoints;
+
 namespace Microsoft.AspNetCore.Builder;
 
 public static class AppExtensions
@@ -12,6 +14,11 @@ public static class AppExtensions
     app.UseHttpsRedirection();
 
     app.UseExceptionHandler();
+
+    app.MapApiEndpoints();
+
+    app.UseAuthentication();
+    app.UseAuthorization();
 
     return app;
   }

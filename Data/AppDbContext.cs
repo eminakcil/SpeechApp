@@ -7,5 +7,5 @@ public class AppDbContext : DbContext
 {
   public AppDbContext(DbContextOptions options) : base(options) { }
 
-  public DbSet<User> Todos => Set<User>();
+  public DbSet<User> Users => Set<User>();
 }
