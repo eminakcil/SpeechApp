@@ -1,10 +1,5 @@
-using System.IdentityModel.Tokens.Jwt;
-using System.Security.Claims;
-using System.Text;
-using Mapster;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
-using Microsoft.IdentityModel.Tokens;
 using SpeechApp.Configurations;
 using SpeechApp.Data;
 using SpeechApp.DTOs.Auth;
@@ -45,9 +40,8 @@ public class AuthService(
                 StatusCodes.Status409Conflict
             );
 
-        var user = request.Adapt<User>();
-
-        user.PasswordHash = passwordHasher.HashPassword(request.Password);
+        var hashedPassword = passwordHasher.HashPassword(request.Password);
+        var user = new User(request.Username, hashedPassword, UserRole.User);
 
         context.Users.Add(user);
         await context.SaveChangesAsync();
