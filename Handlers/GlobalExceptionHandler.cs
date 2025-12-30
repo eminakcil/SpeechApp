@@ -3,44 +3,27 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace SpeechApp.Handlers;
 
-public class GlobalExceptionHandler : IExceptionHandler
+public class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger, IWebHostEnvironment env) : IExceptionHandler
 {
-  private readonly ILogger<GlobalExceptionHandler> _logger;
-
-  public GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger)
-  {
-    _logger = logger;
-  }
-
-  public async ValueTask<bool> TryHandleAsync(
-      HttpContext httpContext,
-      Exception exception,
-      CancellationToken cancellationToken)
-  {
-    _logger.LogError(exception, "Exception occurred: {Message}", exception.Message);
-
-    var (statusCode, title) = exception switch
+    public async ValueTask<bool> TryHandleAsync(
+        HttpContext httpContext,
+        Exception exception,
+        CancellationToken cancellationToken)
     {
-      InvalidOperationException => (StatusCodes.Status409Conflict, "Conflict"),
-      UnauthorizedAccessException => (StatusCodes.Status401Unauthorized, "Unauthorized"),
-      KeyNotFoundException => (StatusCodes.Status404NotFound, "Not Found"),
-      _ => (StatusCodes.Status500InternalServerError, "Server Error")
-    };
+        logger.LogError(exception, "Unhandled exception occurred: {Message}", exception.Message);
 
-    var problemDetails = new ProblemDetails
-    {
-      Status = statusCode,
-      Title = title,
-      Detail = httpContext.RequestServices.GetRequiredService<IWebHostEnvironment>().IsDevelopment()
-          ? exception.Message
-          : "An unexpected error occurred.",
-      Instance = httpContext.Request.Path
-    };
+        var problemDetails = new ProblemDetails
+        {
+            Status = StatusCodes.Status500InternalServerError,
+            Title = "Server Error",
+            Detail = env.IsDevelopment() ? exception.Message : "Beklenmedik bir hata oluştu.",
+            Instance = httpContext.Request.Path
+        };
 
-    httpContext.Response.StatusCode = statusCode;
+        httpContext.Response.StatusCode = problemDetails.Status.Value;
 
-    await httpContext.Response.WriteAsJsonAsync(problemDetails, cancellationToken);
+        await httpContext.Response.WriteAsJsonAsync(problemDetails, cancellationToken);
 
-    return true;
-  }
+        return true;
+    }
 }

@@ -7,77 +7,99 @@ using Microsoft.IdentityModel.Tokens;
 using SpeechApp.Data;
 using SpeechApp.DTOs.Auth;
 using SpeechApp.Models;
+using SpeechApp.Models.Common;
 
 namespace SpeechApp.Services.Auth;
 
-public class AuthService(AppDbContext context, IConfiguration configuration, ITokenService tokenService) : IAuthService
+public class AuthService(
+    AppDbContext context,
+    ITokenService tokenService,
+    IPasswordHasher passwordHasher,
+    IConfiguration configuration
+) : IAuthService
 {
+    public async Task<Result<LoginResponse>> Login(LoginRequest request)
+    {
+        var user = await context.Users.FirstOrDefaultAsync(u => u.Username == request.Username);
 
-  private readonly AppDbContext _context = context;
-  private readonly IConfiguration _configuration = configuration;
-  private readonly ITokenService _tokenService = tokenService;
+        if (user == null || !passwordHasher.VerifyPassword(request.Password, user.PasswordHash))
+            return Result<LoginResponse>.Failure(
+                "Kullanıcı adı veya şifre hatalı.",
+                StatusCodes.Status401Unauthorized
+            );
 
-  public async Task<LoginResponse> Login(LoginRequest request)
-  {
-    var user = await _context.Users.FirstOrDefaultAsync(u => u.Username == request.Username);
-    if (user == null || !BCrypt.Net.BCrypt.Verify(request.Password, user.PasswordHash))
-      throw new UnauthorizedAccessException("Kullanıcı adı veya şifre hatalı.");
+        var response = await GenerateAuthTokens(user);
+        return Result<LoginResponse>.Success(response);
+    }
 
-    return await GenerateAuthTokens(user);
-  }
+    public async Task<Result<RegisterResponse>> Register(RegisterRequest request)
+    {
+        var exists = await context.Users.AnyAsync(u => u.Username == request.Username);
+        if (exists)
+            return Result<RegisterResponse>.Failure(
+                "Kullanıcı adı zaten kullanımda.",
+                StatusCodes.Status409Conflict
+            );
 
-  public async Task<LoginResponse> RefreshToken(RefreshTokenRequest request)
-  {
-    var principal = _tokenService.GetPrincipalFromToken(request.RefreshToken)
-        ?? throw new UnauthorizedAccessException("Geçersiz refresh token.");
+        var user = request.Adapt<User>();
 
-    var type = principal.Claims.FirstOrDefault(c => c.Type == "token_type")?.Value;
-    if (type != "refresh") throw new UnauthorizedAccessException("Geçersiz token tipi.");
+        user.PasswordHash = passwordHasher.HashPassword(request.Password);
 
-    var userIdClaim = principal.Claims.FirstOrDefault(c => c.Type == ClaimTypes.NameIdentifier)?.Value;
+        context.Users.Add(user);
+        await context.SaveChangesAsync();
 
-    if (!Guid.TryParse(userIdClaim, out var userGuid))
-      throw new UnauthorizedAccessException("Invalid user identifier in token.");
+        return Result<RegisterResponse>.Success(
+            new RegisterResponse("Kayıt başarılı.", user.Id),
+            201
+        );
+    }
 
-    var user = await _context.Users.FirstOrDefaultAsync(u =>
-        u.Id == userGuid && u.RefreshToken == request.RefreshToken);
+    public async Task<Result<LoginResponse>> RefreshToken(RefreshTokenRequest request)
+    {
+        var principal = tokenService.GetPrincipalFromToken(request.RefreshToken);
 
-    if (user == null || user.RefreshTokenExpiryTime <= DateTime.UtcNow)
-      throw new UnauthorizedAccessException("Token bulunamadı veya süresi dolmuş.");
+        if (principal == null)
+            return Result<LoginResponse>.Failure("Geçersiz refresh token.", 401);
 
-    return await GenerateAuthTokens(user);
-  }
+        var type = principal.Claims.FirstOrDefault(c => c.Type == "token_type")?.Value;
+        if (type != "refresh")
+            return Result<LoginResponse>.Failure("Geçersiz token tipi.", 401);
 
-  private async Task<LoginResponse> GenerateAuthTokens(User user)
-  {
-    var jwtSettings = _configuration.GetSection("JwtSettings");
-    var accessExpires = DateTime.UtcNow.AddMinutes(double.Parse(jwtSettings["AccessTokenExpirationMinutes"]!));
-    var refreshExpires = DateTime.UtcNow.AddDays(double.Parse(jwtSettings["RefreshTokenExpirationDays"]!));
+        var userIdClaim = principal
+            .Claims.FirstOrDefault(c => c.Type == ClaimTypes.NameIdentifier)
+            ?.Value;
 
-    var accessToken = _tokenService.CreateToken(user, accessExpires, "access");
-    var refreshToken = _tokenService.CreateToken(user, refreshExpires, "refresh");
+        if (!Guid.TryParse(userIdClaim, out var userGuid))
+            return Result<LoginResponse>.Failure("Token içindeki kullanıcı kimliği geçersiz.", 401);
 
-    user.RefreshToken = refreshToken;
-    user.RefreshTokenExpiryTime = refreshExpires;
-    await _context.SaveChangesAsync();
+        var user = await context.Users.FirstOrDefaultAsync(u =>
+            u.Id == userGuid && u.RefreshToken == request.RefreshToken
+        );
 
-    return new LoginResponse(accessToken, refreshToken, user.Username);
-  }
+        if (user == null || user.RefreshTokenExpiryTime <= DateTime.UtcNow)
+            return Result<LoginResponse>.Failure("Token bulunamadı veya süresi dolmuş.", 401);
 
-  public async Task<RegisterResponse> Register(RegisterRequest request)
-  {
-    var exists = await _context.Users.AnyAsync(u => u.Username == request.Username);
-    if (exists)
-      throw new InvalidOperationException("Kullanıcı adı zaten kullanımda.");
+        var response = await GenerateAuthTokens(user);
+        return Result<LoginResponse>.Success(response);
+    }
 
-    var user = request.Adapt<User>();
+    private async Task<LoginResponse> GenerateAuthTokens(User user)
+    {
+        var jwtSettings = configuration.GetSection("JwtSettings");
+        var accessExpires = DateTime.UtcNow.AddMinutes(
+            double.Parse(jwtSettings["AccessTokenExpirationMinutes"]!)
+        );
+        var refreshExpires = DateTime.UtcNow.AddDays(
+            double.Parse(jwtSettings["RefreshTokenExpirationDays"]!)
+        );
 
-    var passwordHash = BCrypt.Net.BCrypt.HashPassword(request.Password);
-    user.PasswordHash = passwordHash;
+        var accessToken = tokenService.CreateToken(user, accessExpires, "access");
+        var refreshToken = tokenService.CreateToken(user, refreshExpires, "refresh");
 
-    _context.Users.Add(user);
-    await _context.SaveChangesAsync();
+        user.RefreshToken = refreshToken;
+        user.RefreshTokenExpiryTime = refreshExpires;
+        await context.SaveChangesAsync();
 
-    return new RegisterResponse("Kayıt başarıyla tamamalandı.", user.Id);
-  }
+        return new LoginResponse(accessToken, refreshToken, user.Username);
+    }
 }
