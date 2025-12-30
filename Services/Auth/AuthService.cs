@@ -56,30 +56,21 @@ public class AuthService(
 
     public async Task<Result<LoginResponse>> RefreshToken(RefreshTokenRequest request)
     {
-        var principal = tokenService.GetPrincipalFromToken(request.RefreshToken);
-
-        if (principal == null)
-            return Result<LoginResponse>.Failure("Geçersiz refresh token.", 401);
-
-        var type = principal.Claims.FirstOrDefault(c => c.Type == "token_type")?.Value;
-        if (type != "refresh")
-            return Result<LoginResponse>.Failure("Geçersiz token tipi.", 401);
-
-        var userIdClaim = principal
-            .Claims.FirstOrDefault(c => c.Type == ClaimTypes.NameIdentifier)
-            ?.Value;
-
-        if (!Guid.TryParse(userIdClaim, out var userGuid))
-            return Result<LoginResponse>.Failure("Token içindeki kullanıcı kimliği geçersiz.", 401);
-
         var user = await context.Users.FirstOrDefaultAsync(u =>
-            u.Id == userGuid && u.RefreshToken == request.RefreshToken
+            u.RefreshToken == request.RefreshToken
         );
 
-        if (user == null || user.RefreshTokenExpiryTime <= DateTime.UtcNow)
-            return Result<LoginResponse>.Failure("Token bulunamadı veya süresi dolmuş.", 401);
+        if (user == null)
+            return Result<LoginResponse>.Failure("Geçersiz refresh token.", 401);
+
+        if (user.RefreshTokenExpiryTime <= DateTime.UtcNow)
+            return Result<LoginResponse>.Failure(
+                "Refresh token süresi dolmuş, lütfen tekrar giriş yapın.",
+                401
+            );
 
         var response = await GenerateAuthTokens(user);
+
         return Result<LoginResponse>.Success(response);
     }
 
@@ -93,8 +84,8 @@ public class AuthService(
             double.Parse(jwtSettings["RefreshTokenExpirationDays"]!)
         );
 
-        var accessToken = tokenService.CreateToken(user, accessExpires, "access");
-        var refreshToken = tokenService.CreateToken(user, refreshExpires, "refresh");
+        var accessToken = tokenService.CreateAccessToken(user, accessExpires);
+        var refreshToken = tokenService.GenerateRandomToken();
 
         user.RefreshToken = refreshToken;
         user.RefreshTokenExpiryTime = refreshExpires;
