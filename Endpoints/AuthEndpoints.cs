@@ -1,5 +1,5 @@
 using FluentValidation;
-using SpeechApp.DTOs;
+using SpeechApp.DTOs.Auth;
 using SpeechApp.Services.Auth;
 
 public static class AuthEndpoints
@@ -22,5 +22,19 @@ public static class AuthEndpoints
           return Results.Unauthorized();
         }
       });
+
+    app.MapPost("/api/auth/register", async (
+      RegisterRequest request,
+      IAuthService authService,
+      IValidator<RegisterRequest> validator) =>
+    {
+      var validationResult = await validator.ValidateAsync(request);
+      if (!validationResult.IsValid)
+        return Results.ValidationProblem(validationResult.ToDictionary());
+
+      var response = await authService.Register(request);
+
+      return Results.Created($"/api/users/{response.UserId}", response);
+    });
   }
 }

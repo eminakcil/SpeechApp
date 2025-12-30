@@ -1,7 +1,7 @@
 using FluentValidation;
-using SpeechApp.DTOs;
+using SpeechApp.DTOs.Auth;
 
-namespace SpeechApp.Validators;
+namespace SpeechApp.Validators.Auth;
 
 public class LoginValidator : AbstractValidator<LoginRequest>
 {

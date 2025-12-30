@@ -17,17 +17,25 @@ public class GlobalExceptionHandler : IExceptionHandler
       Exception exception,
       CancellationToken cancellationToken)
   {
-    _logger.LogError(exception, "An unhandled exception has occurred: {Message}", exception.Message);
+    _logger.LogError(exception, "Exception occurred: {Message}", exception.Message);
+
+    var (statusCode, title) = exception switch
+    {
+      InvalidOperationException => (StatusCodes.Status409Conflict, "Conflict"),
+      UnauthorizedAccessException => (StatusCodes.Status401Unauthorized, "Unauthorized"),
+      KeyNotFoundException => (StatusCodes.Status404NotFound, "Not Found"),
+      _ => (StatusCodes.Status500InternalServerError, "Server Error")
+    };
 
     var problemDetails = new ProblemDetails
     {
-      Status = StatusCodes.Status500InternalServerError,
-      Title = "An error occurred while processing your request",
+      Status = statusCode,
+      Title = title,
       Detail = exception.Message,
       Instance = httpContext.Request.Path
     };
 
-    httpContext.Response.StatusCode = problemDetails.Status.Value;
+    httpContext.Response.StatusCode = statusCode;
 
     await httpContext.Response.WriteAsJsonAsync(problemDetails, cancellationToken);
 
