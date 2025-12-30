@@ -2,15 +2,18 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
+using SpeechApp.Configurations;
 using SpeechApp.Models;
 
-public class TokenService(IConfiguration configuration) : ITokenService
+public class TokenService(IOptions<JwtSettings> jwtOptions) : ITokenService
 {
+    private readonly JwtSettings _jwtSettings = jwtOptions.Value;
+
     public string CreateAccessToken(User user, DateTime expires)
     {
-        var jwtSettings = configuration.GetSection("JwtSettings");
-        var key = Encoding.ASCII.GetBytes(jwtSettings["Secret"]!);
+        var key = Encoding.ASCII.GetBytes(_jwtSettings.Secret!);
 
         var claims = new List<Claim>
         {
@@ -27,8 +30,8 @@ public class TokenService(IConfiguration configuration) : ITokenService
                 new SymmetricSecurityKey(key),
                 SecurityAlgorithms.HmacSha256Signature
             ),
-            Issuer = jwtSettings["Issuer"],
-            Audience = jwtSettings["Audience"],
+            Issuer = _jwtSettings.Issuer,
+            Audience = _jwtSettings.Audience,
         };
 
         var tokenHandler = new JwtSecurityTokenHandler();

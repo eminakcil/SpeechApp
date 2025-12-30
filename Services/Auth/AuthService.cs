@@ -3,7 +3,9 @@ using System.Security.Claims;
 using System.Text;
 using Mapster;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
+using SpeechApp.Configurations;
 using SpeechApp.Data;
 using SpeechApp.DTOs.Auth;
 using SpeechApp.Models;
@@ -15,9 +17,11 @@ public class AuthService(
     AppDbContext context,
     ITokenService tokenService,
     IPasswordHasher passwordHasher,
-    IConfiguration configuration
+    IOptions<JwtSettings> jwtOptions
 ) : IAuthService
 {
+    private readonly JwtSettings _jwtSettings = jwtOptions.Value;
+
     public async Task<Result<LoginResponse>> Login(LoginRequest request)
     {
         var user = await context.Users.FirstOrDefaultAsync(u => u.Username == request.Username);
@@ -76,13 +80,8 @@ public class AuthService(
 
     private async Task<LoginResponse> GenerateAuthTokens(User user)
     {
-        var jwtSettings = configuration.GetSection("JwtSettings");
-        var accessExpires = DateTime.UtcNow.AddMinutes(
-            double.Parse(jwtSettings["AccessTokenExpirationMinutes"]!)
-        );
-        var refreshExpires = DateTime.UtcNow.AddDays(
-            double.Parse(jwtSettings["RefreshTokenExpirationDays"]!)
-        );
+        var accessExpires = DateTime.UtcNow.AddMinutes(_jwtSettings.AccessTokenExpirationMinutes);
+        var refreshExpires = DateTime.UtcNow.AddDays(_jwtSettings.RefreshTokenExpirationDays);
 
         var accessToken = tokenService.CreateAccessToken(user, accessExpires);
         var refreshToken = tokenService.GenerateRandomToken();
