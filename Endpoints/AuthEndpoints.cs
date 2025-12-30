@@ -1,7 +1,7 @@
-using FluentValidation;
+using MediatR;
 using SpeechApp.DTOs.Auth;
+using SpeechApp.Features.Auth;
 using SpeechApp.Filters;
-using SpeechApp.Services.Auth;
 
 public static class AuthEndpoints
 {
@@ -9,9 +9,11 @@ public static class AuthEndpoints
     {
         app.MapPost(
                 "/api/auth/login",
-                async (LoginRequest request, IAuthService authService) =>
+                async (LoginRequest request, IMediator mediator) =>
                 {
-                    return await authService.Login(request);
+                    return await mediator.Send(
+                        new LoginCommand(request.Username, request.Password)
+                    );
                 }
             )
             .AddEndpointFilter<ValidationFilter<LoginRequest>>()
@@ -19,9 +21,11 @@ public static class AuthEndpoints
 
         app.MapPost(
                 "/api/auth/register",
-                async (RegisterRequest request, IAuthService authService) =>
+                async (RegisterRequest request, IMediator mediator) =>
                 {
-                    return await authService.Register(request);
+                    return await mediator.Send(
+                        new RegisterCommand(request.Username, request.Password)
+                    );
                 }
             )
             .AddEndpointFilter<ValidationFilter<RegisterRequest>>()
@@ -29,9 +33,9 @@ public static class AuthEndpoints
 
         app.MapPost(
                 "/api/auth/refresh",
-                async (RefreshTokenRequest request, IAuthService authService) =>
+                async (RefreshTokenRequest request, IMediator mediator) =>
                 {
-                    return await authService.RefreshToken(request);
+                    return await mediator.Send(new RefreshTokenCommand(request.RefreshToken));
                 }
             )
             .AddEndpointFilter<ValidationFilter<RefreshTokenRequest>>()

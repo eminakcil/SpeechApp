@@ -11,7 +11,7 @@ public class TokenService(IOptions<JwtSettings> jwtOptions) : ITokenService
 {
     private readonly JwtSettings _jwtSettings = jwtOptions.Value;
 
-    public string CreateAccessToken(User user, DateTime expires)
+    public string CreateAccessToken(User user)
     {
         var key = Encoding.ASCII.GetBytes(_jwtSettings.Secret!);
 
@@ -22,10 +22,12 @@ public class TokenService(IOptions<JwtSettings> jwtOptions) : ITokenService
             new Claim(ClaimTypes.Role, user.Role.ToString()),
         };
 
+        var accessExpires = DateTime.UtcNow.AddMinutes(_jwtSettings.AccessTokenExpirationMinutes);
+
         var tokenDescriptor = new SecurityTokenDescriptor
         {
             Subject = new ClaimsIdentity(claims),
-            Expires = expires,
+            Expires = accessExpires,
             SigningCredentials = new SigningCredentials(
                 new SymmetricSecurityKey(key),
                 SecurityAlgorithms.HmacSha256Signature
