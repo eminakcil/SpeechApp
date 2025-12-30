@@ -10,29 +10,58 @@ using SpeechApp.Models;
 
 namespace SpeechApp.Services.Auth;
 
-public class AuthService : IAuthService
+public class AuthService(AppDbContext context, IConfiguration configuration, ITokenService tokenService) : IAuthService
 {
-  private readonly AppDbContext _context;
-  private readonly IConfiguration _configuration;
 
-  public AuthService(AppDbContext context, IConfiguration configuration)
-  {
-    _context = context;
-    _configuration = configuration;
-  }
+  private readonly AppDbContext _context = context;
+  private readonly IConfiguration _configuration = configuration;
+  private readonly ITokenService _tokenService = tokenService;
 
   public async Task<LoginResponse> Login(LoginRequest request)
   {
-    var user = await _context.Users
-      .AsNoTracking()
-      .FirstOrDefaultAsync(u => u.Username == request.Username);
-
-    // Kullanıcı var mı ve şifre doğru mu? (BCrypt kontrolü)
+    var user = await _context.Users.FirstOrDefaultAsync(u => u.Username == request.Username);
     if (user == null || !BCrypt.Net.BCrypt.Verify(request.Password, user.PasswordHash))
       throw new UnauthorizedAccessException("Kullanıcı adı veya şifre hatalı.");
 
-    var token = GenerateJwtToken(user);
-    return new LoginResponse(token, user.Username);
+    return await GenerateAuthTokens(user);
+  }
+
+  public async Task<LoginResponse> RefreshToken(RefreshTokenRequest request)
+  {
+    var principal = _tokenService.GetPrincipalFromToken(request.RefreshToken)
+        ?? throw new UnauthorizedAccessException("Geçersiz refresh token.");
+
+    var type = principal.Claims.FirstOrDefault(c => c.Type == "token_type")?.Value;
+    if (type != "refresh") throw new UnauthorizedAccessException("Geçersiz token tipi.");
+
+    var userIdClaim = principal.Claims.FirstOrDefault(c => c.Type == ClaimTypes.NameIdentifier)?.Value;
+
+    if (!Guid.TryParse(userIdClaim, out var userGuid))
+      throw new UnauthorizedAccessException("Invalid user identifier in token.");
+
+    var user = await _context.Users.FirstOrDefaultAsync(u =>
+        u.Id == userGuid && u.RefreshToken == request.RefreshToken);
+
+    if (user == null || user.RefreshTokenExpiryTime <= DateTime.UtcNow)
+      throw new UnauthorizedAccessException("Token bulunamadı veya süresi dolmuş.");
+
+    return await GenerateAuthTokens(user);
+  }
+
+  private async Task<LoginResponse> GenerateAuthTokens(User user)
+  {
+    var jwtSettings = _configuration.GetSection("JwtSettings");
+    var accessExpires = DateTime.UtcNow.AddMinutes(double.Parse(jwtSettings["AccessTokenExpirationMinutes"]!));
+    var refreshExpires = DateTime.UtcNow.AddDays(double.Parse(jwtSettings["RefreshTokenExpirationDays"]!));
+
+    var accessToken = _tokenService.CreateToken(user, accessExpires, "access");
+    var refreshToken = _tokenService.CreateToken(user, refreshExpires, "refresh");
+
+    user.RefreshToken = refreshToken;
+    user.RefreshTokenExpiryTime = refreshExpires;
+    await _context.SaveChangesAsync();
+
+    return new LoginResponse(accessToken, refreshToken, user.Username);
   }
 
   public async Task<RegisterResponse> Register(RegisterRequest request)
@@ -50,31 +79,5 @@ public class AuthService : IAuthService
     await _context.SaveChangesAsync();
 
     return new RegisterResponse("Kayıt başarıyla tamamalandı.", user.Id);
-  }
-
-  private string GenerateJwtToken(User user)
-  {
-    var jwtSettings = _configuration.GetSection("JwtSettings");
-    var key = Encoding.ASCII.GetBytes(jwtSettings["Secret"]!);
-
-    var claims = new List<Claim>
-        {
-            new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
-            new Claim(ClaimTypes.Name, user.Username),
-            new Claim(ClaimTypes.Role, user.Role.ToString())
-        };
-
-    var tokenDescriptor = new SecurityTokenDescriptor
-    {
-      Subject = new ClaimsIdentity(claims),
-      Expires = DateTime.UtcNow.AddMinutes(double.Parse(jwtSettings["AccessTokenExpirationMinutes"]!)),
-      SigningCredentials = new SigningCredentials(new SymmetricSecurityKey(key), SecurityAlgorithms.HmacSha256Signature),
-      Issuer = jwtSettings["Issuer"],
-      Audience = jwtSettings["Audience"]
-    };
-
-    var tokenHandler = new JwtSecurityTokenHandler();
-    var token = tokenHandler.CreateToken(tokenDescriptor);
-    return tokenHandler.WriteToken(token);
   }
 }

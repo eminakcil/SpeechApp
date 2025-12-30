@@ -8,6 +8,7 @@ public static class BusinessExtensions
 {
   public static IServiceCollection AddBusinessServices(this IServiceCollection services)
   {
+    services.AddScoped<ITokenService, TokenService>();
     services.AddScoped<IAuthService, AuthService>();
 
     services.AddExceptionHandler<GlobalExceptionHandler>();

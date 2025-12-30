@@ -17,7 +17,7 @@ public static class AuthEndpoints
           var response = await authService.Login(request);
           return Results.Ok(response);
         }
-        catch (UnauthorizedAccessException ex)
+        catch (UnauthorizedAccessException)
         {
           return Results.Unauthorized();
         }
@@ -35,6 +35,19 @@ public static class AuthEndpoints
       var response = await authService.Register(request);
 
       return Results.Created($"/api/users/{response.UserId}", response);
+    });
+
+    app.MapPost("/api/auth/refresh", async (
+      RefreshTokenRequest request,
+      IAuthService authService,
+      IValidator<RefreshTokenRequest> validator) =>
+    {
+      var validationResult = await validator.ValidateAsync(request);
+      if (!validationResult.IsValid)
+        return Results.ValidationProblem(validationResult.ToDictionary());
+
+      var response = await authService.RefreshToken(request);
+      return Results.Ok(response);
     });
   }
 }
