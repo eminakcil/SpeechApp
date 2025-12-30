@@ -11,51 +11,30 @@ public static class AuthEndpoints
                 "/api/auth/login",
                 async (LoginRequest request, IAuthService authService) =>
                 {
-                    var result = await authService.Login(request);
-
-                    if (!result.IsSuccess)
-                        return Results.Json(
-                            new { error = result.Error },
-                            statusCode: result.StatusCode
-                        );
-
-                    return Results.Ok(result.Value);
+                    return await authService.Login(request);
                 }
             )
-            .AddEndpointFilter<ValidationFilter<LoginRequest>>();
+            .AddEndpointFilter<ValidationFilter<LoginRequest>>()
+            .AddEndpointFilter<ResultFilter>();
 
         app.MapPost(
                 "/api/auth/register",
                 async (RegisterRequest request, IAuthService authService) =>
                 {
-                    var result = await authService.Register(request);
-
-                    if (!result.IsSuccess)
-                        return Results.Json(
-                            new { error = result.Error },
-                            statusCode: result.StatusCode
-                        );
-
-                    return Results.Created($"/api/users/{result.Value!.UserId}", result.Value);
+                    return await authService.Register(request);
                 }
             )
-            .AddEndpointFilter<ValidationFilter<RegisterRequest>>();
+            .AddEndpointFilter<ValidationFilter<RegisterRequest>>()
+            .AddEndpointFilter<ResultFilter>();
 
         app.MapPost(
                 "/api/auth/refresh",
                 async (RefreshTokenRequest request, IAuthService authService) =>
                 {
-                    var result = await authService.RefreshToken(request);
-
-                    if (!result.IsSuccess)
-                        return Results.Json(
-                            new { error = result.Error },
-                            statusCode: result.StatusCode
-                        );
-
-                    return Results.Ok(result.Value);
+                    return await authService.RefreshToken(request);
                 }
             )
-            .AddEndpointFilter<ValidationFilter<RefreshTokenRequest>>();
+            .AddEndpointFilter<ValidationFilter<RefreshTokenRequest>>()
+            .AddEndpointFilter<ResultFilter>();
     }
 }

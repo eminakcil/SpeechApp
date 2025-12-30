@@ -1,11 +1,21 @@
 namespace SpeechApp.Models.Common;
 
-public class Result<T>
+public interface IServiceResult
+{
+    bool IsSuccess { get; }
+    string? Error { get; }
+    int StatusCode { get; }
+    object? GetValue();
+}
+
+public class Result<T> : IServiceResult
 {
     public bool IsSuccess { get; }
     public T? Value { get; }
     public string? Error { get; }
     public int StatusCode { get; }
+
+    public object? GetValue() => Value;
 
     protected Result(bool isSuccess, T? value, string? error, int statusCode)
     {
