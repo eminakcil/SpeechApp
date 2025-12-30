@@ -1,11 +1,18 @@
+using SpeechApp.Models.Common;
+
 namespace SpeechApp.Models;
 
-public class User
+public enum UserRole 
+{ 
+    User = 0, 
+    Admin = 1 
+}
+
+public class User : BaseEntity
 {
-  public Guid Id { get; set; }
   public string Username { get; set; } = string.Empty;
   public string PasswordHash { get; set; } = string.Empty;
-  public string Role { get; set; } = "User";
+  public UserRole Role { get; set; } = UserRole.User;
   public string? RefreshToken { get; set; }
   public DateTime? RefreshTokenExpiryTime { get; set; }
 }
