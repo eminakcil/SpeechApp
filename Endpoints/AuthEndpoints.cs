@@ -6,11 +6,6 @@ public static class AuthEndpoints
 {
   public static void MapAuthEndpoints(this IEndpointRouteBuilder app)
   {
-    app.MapGet("/api/auth/login", () =>
-    {
-      return Results.Ok();
-    });
-
     app.MapPost("/api/auth/login", async (LoginRequest request, IAuthService authService, IValidator<LoginRequest> validator) =>
       {
         var validationResult = await validator.ValidateAsync(request);
