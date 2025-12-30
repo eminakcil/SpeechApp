@@ -1,6 +1,6 @@
 using FluentValidation;
 using SpeechApp.DTOs;
-using SpeechApp.Services;
+using SpeechApp.Services.Auth;
 
 public static class AuthEndpoints
 {

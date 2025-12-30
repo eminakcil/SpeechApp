@@ -1,6 +1,6 @@
 using SpeechApp.DTOs;
 
-namespace SpeechApp.Services;
+namespace SpeechApp.Services.Auth;
 
 public interface IAuthService
 {

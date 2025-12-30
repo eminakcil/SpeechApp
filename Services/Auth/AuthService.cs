@@ -7,7 +7,7 @@ using SpeechApp.Data;
 using SpeechApp.DTOs;
 using SpeechApp.Models;
 
-namespace SpeechApp.Services;
+namespace SpeechApp.Services.Auth;
 
 public class AuthService : IAuthService
 {

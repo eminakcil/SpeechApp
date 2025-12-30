@@ -1,6 +1,6 @@
 using FluentValidation;
 using SpeechApp.Handlers;
-using SpeechApp.Services;
+using SpeechApp.Services.Auth;
 
 namespace Microsoft.Extensions.DependencyInjection;
 
