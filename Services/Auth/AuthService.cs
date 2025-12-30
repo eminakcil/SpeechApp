@@ -23,7 +23,9 @@ public class AuthService : IAuthService
 
   public async Task<LoginResponse> Login(LoginRequest request)
   {
-    var user = await _context.Users.FirstOrDefaultAsync(u => u.Username == request.Username);
+    var user = await _context.Users
+      .AsNoTracking()
+      .FirstOrDefaultAsync(u => u.Username == request.Username);
 
     // Kullanıcı var mı ve şifre doğru mu? (BCrypt kontrolü)
     if (user == null || !BCrypt.Net.BCrypt.Verify(request.Password, user.PasswordHash))

@@ -11,14 +11,14 @@ public static class AppExtensions
       app.MapOpenApi();
     }
 
-    app.UseHttpsRedirection();
-
     app.UseExceptionHandler();
 
-    app.MapApiEndpoints();
+    app.UseHttpsRedirection();
 
     app.UseAuthentication();
     app.UseAuthorization();
+
+    app.MapApiEndpoints();
 
     return app;
   }

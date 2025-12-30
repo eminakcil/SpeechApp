@@ -31,7 +31,9 @@ public class GlobalExceptionHandler : IExceptionHandler
     {
       Status = statusCode,
       Title = title,
-      Detail = exception.Message,
+      Detail = httpContext.RequestServices.GetRequiredService<IWebHostEnvironment>().IsDevelopment()
+          ? exception.Message
+          : "An unexpected error occurred.",
       Instance = httpContext.Request.Path
     };
 
