@@ -13,11 +13,27 @@ public class ResultFilter : IEndpointFilter
 
         if (result is IServiceResult r)
         {
-            return r.IsSuccess
-                ? Results.Json(r.GetValue(), statusCode: r.StatusCode)
-                : Results.Json(new { error = r.Error }, statusCode: r.StatusCode);
+            if (r.IsSuccess)
+                return Results.Ok(r.GetValue());
+
+            return Results.Problem(
+                detail: r.Error,
+                statusCode: r.StatusCode,
+                title: GetTitleForStatus(r.StatusCode),
+                instance: context.HttpContext.Request.Path
+            );
         }
 
         return result;
     }
+
+    private static string GetTitleForStatus(int statusCode) =>
+        statusCode switch
+        {
+            400 => "Bad Request",
+            401 => "Unauthorized",
+            404 => "Not Found",
+            409 => "Conflict",
+            _ => "Server Error",
+        };
 }
