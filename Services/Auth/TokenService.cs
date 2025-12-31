@@ -5,9 +5,13 @@ using System.Text;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using SpeechApp.Configurations;
+using SpeechApp.Data;
+using SpeechApp.DTOs.Auth;
 using SpeechApp.Models;
 
-public class TokenService(IOptions<JwtSettings> jwtOptions) : ITokenService
+namespace SpeechApp.Services.Auth;
+
+public class TokenService(IOptions<JwtSettings> jwtOptions, AppDbContext context) : ITokenService
 {
     private readonly JwtSettings _jwtSettings = jwtOptions.Value;
 
@@ -39,6 +43,21 @@ public class TokenService(IOptions<JwtSettings> jwtOptions) : ITokenService
         var tokenHandler = new JwtSecurityTokenHandler();
         var token = tokenHandler.CreateToken(tokenDescriptor);
         return tokenHandler.WriteToken(token);
+    }
+
+    public async Task<LoginResponse> CreateAuthResponseAsync(User user, CancellationToken ct)
+    {
+        var accessToken = CreateAccessToken(user);
+        var refreshToken = GenerateRandomToken();
+
+        user.RefreshToken = refreshToken;
+        user.RefreshTokenExpiryTime = DateTime.UtcNow.AddDays(
+            jwtOptions.Value.RefreshTokenExpirationDays
+        );
+
+        await context.SaveChangesAsync(ct);
+
+        return new LoginResponse(accessToken, refreshToken, user.Username);
     }
 
     public string GenerateRandomToken()

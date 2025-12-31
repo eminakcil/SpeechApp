@@ -1,7 +1,5 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
-using SpeechApp.Configurations;
 using SpeechApp.Data;
 using SpeechApp.DTOs.Auth;
 using SpeechApp.Models.Common;
@@ -14,8 +12,7 @@ public record LoginCommand(string Username, string Password) : IRequest<IService
 public class LoginHandler(
     AppDbContext context,
     IPasswordHasher passwordHasher,
-    ITokenService tokenService,
-    IOptions<JwtSettings> jwtOptions
+    ITokenService tokenService
 ) : IRequestHandler<LoginCommand, IServiceResult>
 {
     public async Task<IServiceResult> Handle(
@@ -31,18 +28,8 @@ public class LoginHandler(
         if (user == null || !passwordHasher.VerifyPassword(request.Password, user.PasswordHash))
             return Result<LoginResponse>.Failure("Kullanıcı adı veya şifre hatalı.", 401);
 
-        var accessToken = tokenService.CreateAccessToken(user);
-        var refreshToken = tokenService.GenerateRandomToken();
+        var response = await tokenService.CreateAuthResponseAsync(user, cancellationToken);
 
-        user.RefreshToken = refreshToken;
-        user.RefreshTokenExpiryTime = DateTime.UtcNow.AddDays(
-            jwtOptions.Value.RefreshTokenExpirationDays
-        );
-
-        await context.SaveChangesAsync(cancellationToken);
-
-        return Result<LoginResponse>.Success(
-            new LoginResponse(accessToken, refreshToken, user.Username)
-        );
+        return Result<LoginResponse>.Success(response);
     }
 }
