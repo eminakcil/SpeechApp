@@ -1,4 +1,6 @@
+using System.Security.Claims;
 using MediatR;
+using Microsoft.AspNetCore.Mvc;
 using SpeechApp.DTOs.Auth;
 using SpeechApp.Features.Auth;
 using SpeechApp.Filters;
@@ -36,6 +38,25 @@ public static class AuthEndpoints
                     return await mediator.Send(new RefreshTokenCommand(request.RefreshToken));
                 }
             )
+            .AddEndpointFilter<ResultFilter>();
+
+        app.MapPost(
+                "/api/auth/logout",
+                async (HttpContext context, [FromServices] IMediator mediator) =>
+                {
+                    var userIdClaim = context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+                    if (
+                        string.IsNullOrEmpty(userIdClaim)
+                        || !Guid.TryParse(userIdClaim, out var userId)
+                    )
+                        return Results.Unauthorized();
+
+                    var result = await mediator.Send(new LogoutCommand(userId));
+                    return Results.Ok(result);
+                }
+            )
+            .RequireAuthorization()
             .AddEndpointFilter<ResultFilter>();
     }
 }
