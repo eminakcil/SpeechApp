@@ -16,7 +16,6 @@ public static class AuthEndpoints
                     );
                 }
             )
-            .AddEndpointFilter<ValidationFilter<LoginRequest>>()
             .AddEndpointFilter<ResultFilter>();
 
         app.MapPost(
@@ -28,7 +27,6 @@ public static class AuthEndpoints
                     );
                 }
             )
-            .AddEndpointFilter<ValidationFilter<RegisterRequest>>()
             .AddEndpointFilter<ResultFilter>();
 
         app.MapPost(
@@ -38,7 +36,6 @@ public static class AuthEndpoints
                     return await mediator.Send(new RefreshTokenCommand(request.RefreshToken));
                 }
             )
-            .AddEndpointFilter<ValidationFilter<RefreshTokenRequest>>()
             .AddEndpointFilter<ResultFilter>();
     }
 }
