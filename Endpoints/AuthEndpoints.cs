@@ -4,45 +4,39 @@ using Microsoft.AspNetCore.Mvc;
 using SpeechApp.DTOs.Auth;
 using SpeechApp.Features.Auth;
 using SpeechApp.Filters;
+using SpeechApp.Models.Common;
 
 public static class AuthEndpoints
 {
     public static void MapAuthEndpoints(this IEndpointRouteBuilder app)
     {
-        app.MapPost(
-                "/api/auth/login",
-                async (LoginRequest request, IMediator mediator) =>
-                {
-                    return await mediator.Send(
-                        new LoginCommand(request.Username, request.Password)
-                    );
-                }
-            )
-            .AddEndpointFilter<ResultFilter>();
+        var group = app.MapGroup("/api/auth").AddEndpointFilter<ResultFilter>();
 
-        app.MapPost(
-                "/api/auth/register",
-                async (RegisterRequest request, IMediator mediator) =>
-                {
-                    return await mediator.Send(
-                        new RegisterCommand(request.Username, request.Password)
-                    );
-                }
-            )
-            .AddEndpointFilter<ResultFilter>();
+        group.MapPost(
+            "/login",
+            async Task<IServiceResult> (LoginRequest request, IMediator mediator) =>
+                await mediator.Send(new LoginCommand(request.Username, request.Password))
+        );
 
-        app.MapPost(
-                "/api/auth/refresh",
-                async (RefreshTokenRequest request, IMediator mediator) =>
-                {
-                    return await mediator.Send(new RefreshTokenCommand(request.RefreshToken));
-                }
-            )
-            .AddEndpointFilter<ResultFilter>();
+        group.MapPost(
+            "/register",
+            async Task<IServiceResult> (RegisterRequest request, IMediator mediator) =>
+                await mediator.Send(new RegisterCommand(request.Username, request.Password))
+        );
 
-        app.MapPost(
-                "/api/auth/logout",
-                async (HttpContext context, [FromServices] IMediator mediator) =>
+        group.MapPost(
+            "/refresh",
+            async Task<IServiceResult> (RefreshTokenRequest request, IMediator mediator) =>
+                await mediator.Send(new RefreshTokenCommand(request.RefreshToken))
+        );
+
+        group
+            .MapPost(
+                "/logout",
+                async Task<IServiceResult> (
+                    HttpContext context,
+                    [FromServices] IMediator mediator
+                ) =>
                 {
                     var userIdClaim = context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
 
@@ -50,13 +44,11 @@ public static class AuthEndpoints
                         string.IsNullOrEmpty(userIdClaim)
                         || !Guid.TryParse(userIdClaim, out var userId)
                     )
-                        return Results.Unauthorized();
+                        return Result.Failure("Yetkisiz erişim veya geçersiz token.", 401);
 
-                    var result = await mediator.Send(new LogoutCommand(userId));
-                    return Results.Ok(result);
+                    return await mediator.Send(new LogoutCommand(userId));
                 }
             )
-            .RequireAuthorization()
-            .AddEndpointFilter<ResultFilter>();
+            .RequireAuthorization();
     }
 }
